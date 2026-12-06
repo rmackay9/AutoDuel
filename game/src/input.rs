@@ -115,6 +115,11 @@ fn collect(
             GamepadButton::East => Key::Space,
             GamepadButton::Select => Key::Esc,
             GamepadButton::North => Key::Char('g'),
+            GamepadButton::West => Key::Char('p'),
+            // the shoulder buttons (bumpers): previous / next weapon
+            GamepadButton::LeftTrigger => Key::Tab,
+            GamepadButton::RightTrigger => Key::Space,
+            GamepadButton::RightThumb => Key::F(5),
             _ => continue,
         };
         pending.push(Press { key: Some(key), chars: vec![] }, false);

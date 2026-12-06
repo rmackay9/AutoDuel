@@ -100,6 +100,8 @@ pub struct DriveInput {
     pub fire: bool,
     /// SPACE: select the next weapon
     pub next_weapon: bool,
+    /// TAB: select the previous weapon (not in the original)
+    pub prev_weapon: bool,
     /// keys 1..0: select weapon slot 0..9
     pub select: Option<u8>,
     /// G: get out of / back into the car
@@ -428,7 +430,10 @@ impl Battle {
                 self.player_fire(game, view, origin);
             }
             if input.next_weapon {
-                self.cycle_weapon(game);
+                self.cycle_weapon(game, false);
+            }
+            if input.prev_weapon {
+                self.cycle_weapon(game, true);
             }
         }
         let p = &mut self.player;
@@ -440,12 +445,16 @@ impl Battle {
         }
     }
 
-    /// SPACE: the next slot that holds a weapon (`r1 $C81C`).
-    fn cycle_weapon(&mut self, game: &Game) {
-        let cur = self.selected.map(|s| s as usize).unwrap_or(usize::MAX);
-        let start = if cur == usize::MAX { 0 } else { (cur + 1) % 10 };
+    /// SPACE: the next slot that holds a weapon (`r1 $C81C`); TAB (`back`): the previous one.
+    fn cycle_weapon(&mut self, game: &Game, back: bool) {
+        let step = if back { 9 } else { 1 };
+        let start = match self.selected {
+            Some(s) => (s as usize + step) % 10,
+            None if back => 9,
+            None => 0,
+        };
         let has = |i: usize| game.car().map(|c| c.weapons[i].is_some()).unwrap_or(false);
-        let next = (0..10).map(|k| (start + k) % 10).find(|&i| has(i)).unwrap_or(start);
+        let next = (0..10).map(|k| (start + k * step) % 10).find(|&i| has(i)).unwrap_or(start);
         self.selected = Some(next as u8);
     }
 
