@@ -245,9 +245,10 @@ impl CityScreen {
             return None;
         }
         self.anim = (self.anim + 1) % 4;
-        // a footstep every eighth step on foot (about two a second); in the car, the engine
+        // a footstep every eighth step on foot (about two a second), starting with the first
+        // step after standing still; in the car, the engine
         self.steps += 1;
-        if self.steps.is_multiple_of(8) && !(cx.game().driver.car_with_you && cx.game().car().is_some()) {
+        if self.steps % 8 == 1 && !(cx.game().driver.car_with_you && cx.game().car().is_some()) {
             cx.sfx(Sfx::Step);
         }
         // doors
@@ -329,8 +330,10 @@ impl Screen for CityScreen {
             }
         } else {
             self.timer = STEP_TICKS - 1;
-            // standing still: the next key pressed turns you at once
+            // standing still: the next key pressed turns you at once, and the next step is
+            // heard at once (FIX: the count ran on, so the first footstep came up to 0.4 s late)
             self.dir_grace = DIAG_GRACE;
+            self.steps = 0;
         }
         Trans::None
     }
