@@ -56,6 +56,7 @@ fn random_input(rng: &mut Rng) -> DriveInput {
         dy: rng.upto(2) as i8 - 1,
         fire: rng.coin(),
         next_weapon: rng.upto(20) == 0,
+        prev_weapon: rng.upto(20) == 0,
         select: if rng.upto(30) == 0 { Some(rng.upto(9) as u8) } else { None },
         toggle_foot: rng.upto(150) == 0,
     }

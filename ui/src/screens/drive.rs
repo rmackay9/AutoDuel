@@ -90,6 +90,7 @@ impl DriveScreen {
         for k in &inp.keys {
             match k {
                 Key::Space => self.pending.next_weapon = true,
+                Key::Tab => self.pending.prev_weapon = true,
                 Key::Char('g') => self.pending.toggle_foot = true,
                 Key::Char('0') => self.pending.select = Some(9),
                 Key::Char(c @ '1'..='9') => self.pending.select = Some(*c as u8 - b'1'),

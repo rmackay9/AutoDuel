@@ -61,10 +61,11 @@ window; the enhanced one fills the window, smoothly scaled.
 ```
 Arrows/WASD/pad  walk, drive, menus
 Ctrl, Z, pad A   fire
-Space, pad B     next weapon
+Space, pad B/RB  next weapon
+Tab, pad LB      previous weapon
 1..0             select weapon slot
-G                get out of / into car
-P                pause (driving)
+G, pad Y         get out of / into car
+P, pad X         pause (driving)
 
 F1  this help      F2  driver status
 F3  car sheet      F4  your cars
@@ -74,7 +75,8 @@ F9  driving speed  F10 graphics (classic / enhanced)
 F11 full screen    Esc back / cancel
 ```
 
-Gamepad: A also confirms menus, Y gets out of the car, Start is Enter and Back/Select is Esc.
+Gamepad: A also confirms menus, Start is Enter, Back/Select is Esc and clicking the right
+stick opens the road map (F5).
 In town, doors are the short yellow bars on the building walls: walk into one to go in.
 
 Sound is synthesised by the game (there are no sound files): cues for keys, shops, footsteps,
