@@ -98,7 +98,23 @@ impl CardulApp {
     }
 }
 
+/// Under WSL2 the Wayland window (WSLg) leaves outlines of its earlier size behind when
+/// resized, so use X11 there. Set `CARDUL_WAYLAND=1` to keep Wayland.
+#[cfg(target_os = "linux")]
+fn prefer_x11_on_wsl() {
+    let wsl = std::fs::read_to_string("/proc/sys/kernel/osrelease").is_ok_and(|s| s.to_lowercase().contains("microsoft"));
+    if wsl && std::env::var_os("DISPLAY").is_some() && std::env::var_os("CARDUL_WAYLAND").is_none() {
+        // SAFETY: nothing else is running yet (this is the first thing main does)
+        unsafe {
+            std::env::remove_var("WAYLAND_DISPLAY");
+            std::env::remove_var("WAYLAND_SOCKET");
+        }
+    }
+}
+
 fn main() -> AppExit {
+    #[cfg(target_os = "linux")]
+    prefer_x11_on_wsl();
     let opts = match cli::parse(std::env::args().skip(1)) {
         Ok(cli::Parsed::Run(o)) => o,
         Ok(cli::Parsed::Help) => {
