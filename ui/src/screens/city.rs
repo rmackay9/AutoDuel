@@ -37,10 +37,16 @@ const DIRS: [(i32, i32); 8] = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1)
 /// City car sprite per direction (non-modshaps 69-72 = N E S W, 104-107 = NE SE SW NW).
 const CAR_SHAPES: [usize; 8] = [69, 104, 70, 105, 71, 106, 72, 107];
 /// Walk cycles (frame numbers; shape = 16 + frame).
-const CYCLE_N: [usize; 4] = [0, 4, 0, 2];
+/// FIX: walking north used the front-view frames (0, 2, 4), so the walker faced you while
+/// walking away; frames 1 and 3 are the back views of 0 and 2 (there is none of 4).
+const CYCLE_N: [usize; 4] = [1, 3, 1, 3];
+/// Standing still facing north (back view of frame 0).
+const STAND_N: usize = 1;
 const CYCLE_S: [usize; 4] = [0, 2, 0, 4];
-const CYCLE_E: [usize; 4] = [7, 8, 9, 8];
-const CYCLE_W: [usize; 4] = [10, 5, 6, 5];
+/// FIX: the side cycles had their stepping frames swapped (walking west mostly showed the
+/// walker facing east, and the other way round). Frames 5-7 face east and 8-10 face west.
+const CYCLE_E: [usize; 4] = [7, 5, 6, 5];
+const CYCLE_W: [usize; 4] = [10, 8, 9, 8];
 
 /// Ticks (60 Hz) per walking step.
 const STEP_TICKS: u32 = 3;
@@ -56,6 +62,8 @@ pub struct CityScreen {
     x: i32,
     y: i32,
     dir: usize,
+    /// ticks the current diagonal facing has been kept with only one of its keys held
+    dir_grace: u32,
     anim: usize,
     moving: bool,
     timer: u32,
@@ -70,6 +78,24 @@ pub struct CityScreen {
 
 fn dir_toward(dx: i32, dy: i32) -> usize {
     DIRS.iter().position(|d| *d == (dx.signum(), dy.signum())).unwrap_or(4)
+}
+
+/// Ticks a diagonal facing is kept while only one of its two keys is held.
+const DIAG_GRACE: u32 = 8;
+
+/// The facing after a tick of input toward `want`, and the updated grace count.
+///
+/// FIX: the two keys of a diagonal are rarely let go on the same tick, so the facing used to
+/// snap to whichever one was still held for the last tick (stop going NE and you faced N or
+/// E). Dropping to one half of a diagonal now keeps the diagonal facing for [`DIAG_GRACE`]
+/// ticks; holding that half for longer turns you as before.
+fn settle_dir(cur: usize, want: usize, grace: u32) -> (usize, u32) {
+    let half_of_cur = cur % 2 == 1 && (want == (cur + 1) % 8 || want == (cur + 7) % 8);
+    if half_of_cur && grace < DIAG_GRACE {
+        (cur, grace + 1)
+    } else {
+        (want, 0)
+    }
 }
 
 impl CityScreen {
@@ -120,7 +146,7 @@ impl CityScreen {
         if matches!(how, Arrival::Road(_) | Arrival::GoldCross) {
             cx.sfx(Sfx::Arrive);
         }
-        CityScreen { city, x, y, dir, anim: 0, moving: false, timer: 0, msgs, msg_timer: 0, warned_exit: false, steps: 0 }
+        CityScreen { city, x, y, dir, dir_grace: 0, anim: 0, moving: false, timer: 0, msgs, msg_timer: 0, warned_exit: false, steps: 0 }
     }
 
     fn say(&mut self, s: &str) {
@@ -293,7 +319,7 @@ impl Screen for CityScreen {
         let (dx, dy) = (inp.held.dx() as i32, inp.held.dy() as i32);
         self.moving = dx != 0 || dy != 0;
         if self.moving {
-            self.dir = dir_toward(dx, dy);
+            (self.dir, self.dir_grace) = settle_dir(self.dir, dir_toward(dx, dy), self.dir_grace);
             self.timer += 1;
             if self.timer >= STEP_TICKS {
                 self.timer = 0;
@@ -303,6 +329,8 @@ impl Screen for CityScreen {
             }
         } else {
             self.timer = STEP_TICKS - 1;
+            // standing still: the next key pressed turns you at once
+            self.dir_grace = DIAG_GRACE;
         }
         Trans::None
     }
@@ -326,7 +354,7 @@ impl Screen for CityScreen {
             let frame = match self.dir {
                 2 => if self.moving { CYCLE_E[self.anim] } else { 7 },
                 6 => if self.moving { CYCLE_W[self.anim] } else { 10 },
-                0 | 1 | 7 => if self.moving { CYCLE_N[self.anim] } else { 0 },
+                0 | 1 | 7 => if self.moving { CYCLE_N[self.anim] } else { STAND_N },
                 _ => if self.moving { CYCLE_S[self.anim] } else { 0 },
             };
             a.draw_shape(fb, 16 + frame, px, py);
@@ -425,4 +453,45 @@ pub fn after_death_in_town(cx: &mut Cx) -> Trans {
     let out = cx.g().kill_driver_in_town();
     cx.save();
     Trans::Reset(Box::new(death::DeathScreen::new(out)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Feed one `want` direction per tick, starting from `cur` with no grace used.
+    fn run(cur: usize, wants: &[usize]) -> usize {
+        let mut s = (cur, 0);
+        for &w in wants {
+            s = settle_dir(s.0, w, s.1);
+        }
+        s.0
+    }
+
+    #[test]
+    fn diagonal_kept_when_one_key_lets_go_first() {
+        // going NE, Up let go a couple of ticks before Right
+        assert_eq!(run(1, &[2, 2]), 1);
+        // going SW, Left let go first
+        assert_eq!(run(5, &[4, 4, 4]), 5);
+    }
+
+    #[test]
+    fn holding_one_half_still_turns() {
+        let wants = vec![2; DIAG_GRACE as usize + 1];
+        assert_eq!(run(1, &wants), 2);
+    }
+
+    #[test]
+    fn other_turns_are_immediate() {
+        assert_eq!(run(1, &[6]), 6); // NE -> W
+        assert_eq!(run(0, &[2]), 2); // N -> E
+        assert_eq!(run(2, &[1]), 1); // E -> NE
+    }
+
+    #[test]
+    fn fresh_press_after_stopping_turns_at_once() {
+        // standing still sets the grace used to DIAG_GRACE
+        assert_eq!(settle_dir(1, 0, DIAG_GRACE).0, 0);
+    }
 }
