@@ -40,6 +40,10 @@ const ENGINE_HZ: f32 = 40.0;
 const ENGINE_SECS: f32 = 0.5;
 const ENGINE_SPEED: (f32, f32) = (0.75, 2.6);
 const ENGINE_VOLUME: (f32, f32) = (0.07, 0.18);
+/// Seconds for the engine's pitch and loudness to close most (63%) of the gap to the revs.
+/// They used to move a fixed share per displayed frame, so at a low frame rate (software
+/// rendering) the engine lagged well behind the car.
+const ENGINE_GLIDE_SECS: (f32, f32) = (0.05, 0.04);
 
 pub struct SfxPlugin;
 
@@ -72,16 +76,18 @@ fn setup(mut commands: Commands, mut sources: ResMut<Assets<AudioSource>>) {
 }
 
 /// Follow the game's engine revs: pitch and loudness glide toward the target each frame.
-fn engine(game: NonSend<CardulApp>, mut sinks: Query<&mut AudioSink, With<EngineVoice>>) {
+fn engine(game: NonSend<CardulApp>, time: Res<Time>, mut sinks: Query<&mut AudioSink, With<EngineVoice>>) {
     let Ok(mut sink) = sinks.single_mut() else { return };
     let (speed, vol) = match game.engine() {
         Some(r) => (ENGINE_SPEED.0 + (ENGINE_SPEED.1 - ENGINE_SPEED.0) * r, ENGINE_VOLUME.0 + (ENGINE_VOLUME.1 - ENGINE_VOLUME.0) * r),
         None => (sink.speed(), 0.0),
     };
+    let dt = time.delta_secs();
+    let glide = |secs: f32| 1.0 - (-dt / secs).exp();
     let cur = sink.speed();
-    sink.set_speed(cur + (speed - cur) * 0.12);
+    sink.set_speed(cur + (speed - cur) * glide(ENGINE_GLIDE_SECS.0));
     let v = sink.volume().to_linear();
-    sink.set_volume(Volume::Linear(v + (vol - v) * 0.2));
+    sink.set_volume(Volume::Linear(v + (vol - v) * glide(ENGINE_GLIDE_SECS.1)));
 }
 
 fn play(mut commands: Commands, bank: Res<SfxBank>, mut queue: ResMut<SfxQueue>, voices: Query<&Voice>) {
