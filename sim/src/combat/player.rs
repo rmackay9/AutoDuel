@@ -5,9 +5,13 @@ use crate::rng::Rng;
 
 /// Walk cycles (shape 16 + frame), by 8-way direction E, NE, N, NW, W, SW, S, SE
 /// (`r1 $C7E0`): the road uses the E cycle for NE/SE and the W cycle for NW/SW.
-const WALK_E: [u8; 4] = [7, 8, 9, 8];
-const WALK_N: [u8; 4] = [0, 4, 0, 2];
-const WALK_W: [u8; 4] = [10, 5, 6, 5];
+///
+/// FIX: as in the city, the original's E and W cycles had their stepping frames swapped
+/// (frames 5-7 face east, 8-10 face west) and N used the front-view frames; N now uses the
+/// back views (1, 3).
+const WALK_E: [u8; 4] = [7, 5, 6, 5];
+const WALK_N: [u8; 4] = [1, 3, 1, 3];
+const WALK_W: [u8; 4] = [10, 8, 9, 8];
 const WALK_S: [u8; 4] = [0, 2, 0, 4];
 const WALK_CYCLE: [&[u8; 4]; 8] = [&WALK_E, &WALK_E, &WALK_N, &WALK_W, &WALK_W, &WALK_W, &WALK_S, &WALK_E];
 
@@ -363,7 +367,7 @@ mod tests {
         assert_eq!(p.walk(Some(0)), (1, 0));
         assert_eq!(p.walk_frame, 7);
         assert_eq!(p.walk(Some(0)), (1, 0));
-        assert_eq!(p.walk_frame, 8);
+        assert_eq!(p.walk_frame, 5);
         assert_eq!(p.walk(Some(6)), (-1, -1));
         assert_eq!(p.walk_frame, 10);
         assert_eq!(p.walk(Some(12)), (0, 1));
