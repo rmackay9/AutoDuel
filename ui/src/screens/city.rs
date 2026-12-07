@@ -37,10 +37,16 @@ const DIRS: [(i32, i32); 8] = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1)
 /// City car sprite per direction (non-modshaps 69-72 = N E S W, 104-107 = NE SE SW NW).
 const CAR_SHAPES: [usize; 8] = [69, 104, 70, 105, 71, 106, 72, 107];
 /// Walk cycles (frame numbers; shape = 16 + frame).
-const CYCLE_N: [usize; 4] = [0, 4, 0, 2];
+/// FIX: walking north used the front-view frames (0, 2, 4), so the walker faced you while
+/// walking away; frames 1 and 3 are the back views of 0 and 2 (there is none of 4).
+const CYCLE_N: [usize; 4] = [1, 3, 1, 3];
+/// Standing still facing north (back view of frame 0).
+const STAND_N: usize = 1;
 const CYCLE_S: [usize; 4] = [0, 2, 0, 4];
-const CYCLE_E: [usize; 4] = [7, 8, 9, 8];
-const CYCLE_W: [usize; 4] = [10, 5, 6, 5];
+/// FIX: the side cycles had their stepping frames swapped (walking west mostly showed the
+/// walker facing east, and the other way round). Frames 5-7 face east and 8-10 face west.
+const CYCLE_E: [usize; 4] = [7, 5, 6, 5];
+const CYCLE_W: [usize; 4] = [10, 8, 9, 8];
 
 /// Ticks (60 Hz) per walking step.
 const STEP_TICKS: u32 = 3;
@@ -326,7 +332,7 @@ impl Screen for CityScreen {
             let frame = match self.dir {
                 2 => if self.moving { CYCLE_E[self.anim] } else { 7 },
                 6 => if self.moving { CYCLE_W[self.anim] } else { 10 },
-                0 | 1 | 7 => if self.moving { CYCLE_N[self.anim] } else { 0 },
+                0 | 1 | 7 => if self.moving { CYCLE_N[self.anim] } else { STAND_N },
                 _ => if self.moving { CYCLE_S[self.anim] } else { 0 },
             };
             a.draw_shape(fb, 16 + frame, px, py);
